@@ -3,6 +3,7 @@
 #include "Services/TextureChannelPackerTextureService.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+	#include "TexturePackerTestDirectory.h"
 	#include "Engine/Texture2D.h"
 	#include "HAL/FileManager.h"
 	#include "Misc/AutomationTest.h"
@@ -12,7 +13,9 @@
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTexturePackerBufferLimitsTest, "TextureChannelPacker.Processing.BufferLimits",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** @brief Exercises exact allocation boundaries and extreme inputs without allocating large textures. */
+/**
+ * @brief Exercises exact allocation boundaries and extreme inputs without allocating large textures.
+ */
 bool FTexturePackerBufferLimitsTest::RunTest(const FString&)
 {
 	using TextureChannelPackerTexture::FProcessingGuard;
@@ -35,7 +38,9 @@ bool FTexturePackerBufferLimitsTest::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTexturePackerReadCancellationTest, "TextureChannelPacker.Processing.CancelDuringRead",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** @brief Cancels inside source decoding, then decodes the same mip again to verify lock release. */
+/**
+ * @brief Cancels inside source decoding, then decodes the same mip again to verify lock release.
+ */
 bool FTexturePackerReadCancellationTest::RunTest(const FString&)
 {
 	using TextureChannelPackerTexture::FProcessingGuard;
@@ -65,7 +70,9 @@ bool FTexturePackerReadCancellationTest::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTexturePackerWriteCancellationTest, "TextureChannelPacker.Processing.CancelDuringWrite",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** @brief Cancels in the output row loop and verifies that no package is saved. */
+/**
+ * @brief Cancels in the output row loop and verifies that no package is saved.
+ */
 bool FTexturePackerWriteCancellationTest::RunTest(const FString&)
 {
 	using TextureChannelPackerTexture::FProcessingGuard;
@@ -74,7 +81,8 @@ bool FTexturePackerWriteCancellationTest::RunTest(const FString&)
 		FProcessingGuard::ShouldCancelForTesting = nullptr;
 	};
 	FTextureChannelPackerRequest Request;
-	Request.OutputPackagePath = TEXT("/Game/TexturePackerCancel_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+	FTexturePackerTestDirectory TestDirectory(*this);
+	Request.OutputPackagePath = TestDirectory.GetPackagePath();
 	Request.OutputSettings.bUseFirstInputResolution = false;
 	Request.OutputSettings.Resolution = 128;
 	FTextureChannelPackerMapping Mapping;
@@ -94,7 +102,9 @@ bool FTexturePackerWriteCancellationTest::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTexturePackerUnpackCancellationTest, "TextureChannelPacker.Processing.CancelUnpackRollback",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** @brief Requests cancellation after the first Unpack save and verifies rollback of that saved output. */
+/**
+ * @brief Requests cancellation after the first Unpack save and verifies rollback of that saved output.
+ */
 bool FTexturePackerUnpackCancellationTest::RunTest(const FString&)
 {
 	using TextureChannelPackerTexture::FProcessingGuard;
@@ -110,7 +120,8 @@ bool FTexturePackerUnpackCancellationTest::RunTest(const FString&)
 	FTextureChannelPackerRequest Request;
 	Request.Operation = ETextureChannelPackerOperation::Unpack;
 	Request.UnpackSourceTexture = Source;
-	Request.OutputPackagePath = TEXT("/Game/TexturePackerCancel_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+	FTexturePackerTestDirectory TestDirectory(*this);
+	Request.OutputPackagePath = TestDirectory.GetPackagePath();
 	Request.UnpackOutputs = { { ETextureChannelPackerChannel::Red, TEXT("_R"), true }, { ETextureChannelPackerChannel::Green, TEXT("_G"), true } };
 	bool bSaved = false;
 	FString FirstPackage;
@@ -121,7 +132,6 @@ bool FTexturePackerUnpackCancellationTest::RunTest(const FString&)
 	TestTrue(TEXT("First save was reached"), bSaved);
 	TestEqual(TEXT("Unpack reports no surviving outputs"), Result.CreatedTextures.Num(), 0);
 	TestFalse(TEXT("First saved package rolled back"), FPackageName::DoesPackageExist(FirstPackage));
-	IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(Request.OutputPackagePath));
 	return true;
 }
 #endif

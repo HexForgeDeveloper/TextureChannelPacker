@@ -9,7 +9,9 @@
 
 namespace TexturePathUtils
 {
-	/** @brief Tests a directory boundary rather than accepting similarly named sibling directories. */
+	/**
+	 * @brief Tests a directory boundary rather than accepting similarly named sibling directories.
+	 */
 	static bool IsWithin(const FString& Path, const FString& Root)
 	{
 		return Path.Equals(Root, ESearchCase::IgnoreCase) || Path.StartsWith(Root + TEXT("/"), ESearchCase::IgnoreCase);
@@ -46,6 +48,7 @@ FString FTextureChannelPackerPathService::NormalizeOutputPath(const FString& InP
 		{
 			return FString();
 		}
+
 		FString ContentRoot = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir());
 		FPaths::NormalizeDirectoryName(ContentRoot);
 		if (!TexturePathUtils::IsWithin(Path, ContentRoot))
@@ -57,6 +60,7 @@ FString FTextureChannelPackerPathService::NormalizeOutputPath(const FString& InP
 
 	return FPackageName::IsValidLongPackageName(PackagePath / TEXT("FolderValidation")) ? PackagePath : FString();
 }
+
 FString FTextureChannelPackerPathService::SanitizeAssetName(const FString& InAssetName)
 {
 	const FString TrimmedName = InAssetName.TrimStartAndEnd();

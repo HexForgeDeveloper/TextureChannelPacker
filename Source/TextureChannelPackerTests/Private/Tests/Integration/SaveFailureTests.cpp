@@ -2,10 +2,11 @@
 #include "Services/TextureChannelPackerTextureService.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+	#include "TexturePackerTestDirectory.h"
 	#include "AssetRegistry/AssetRegistryModule.h"
 	#include "Engine/Texture2D.h"
 	#include "HAL/FileManager.h"
-#include "HAL/PlatformFileManager.h"
+	#include "HAL/PlatformFileManager.h"
 	#include "Misc/AutomationTest.h"
 	#include "Misc/PackageName.h"
 	#include "Misc/ScopeExit.h"
@@ -14,7 +15,9 @@
 IMPLEMENT_COMPLEX_AUTOMATION_TEST(FTexturePackerSaveFailureTest, "TextureChannelPacker.Assets.SaveFailures",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** @brief Enumerates save rejection, successful rollback and a real read-only rollback failure. */
+/**
+ * @brief Enumerates save rejection, successful rollback and a real read-only rollback failure.
+ */
 void FTexturePackerSaveFailureTest::GetTests(TArray<FString>& Names, TArray<FString>& Parameters) const
 {
 	for (const TCHAR* Name : { TEXT("PackCleanup"), TEXT("UnpackRollback"), TEXT("RollbackDeleteFailure") })
@@ -24,12 +27,15 @@ void FTexturePackerSaveFailureTest::GetTests(TArray<FString>& Names, TArray<FStr
 	}
 }
 
-/** @brief Fails only saves owned by this test and verifies object, registry and file cleanup. */
+/**
+ * @brief Fails only saves owned by this test and verifies object, registry and file cleanup.
+ */
 bool FTexturePackerSaveFailureTest::RunTest(const FString& Parameter)
 {
 	using TextureChannelPackerTexture::FTextureAssetWriter;
 	FTextureChannelPackerRequest Request;
-	Request.OutputPackagePath = TEXT("/Game/TexturePackerFailure_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+	FTexturePackerTestDirectory TestDirectory(*this);
+	Request.OutputPackagePath = TestDirectory.GetPackagePath();
 	Request.OutputBaseName = TEXT("T_Test");
 	Request.OutputSettings.bUseFirstInputResolution = false;
 	Request.OutputSettings.Resolution = 1;
@@ -67,7 +73,6 @@ bool FTexturePackerSaveFailureTest::RunTest(const FString& Parameter)
 		{
 			TestTrue(TEXT("Control asset cleaned after test"), FTextureAssetWriter::DiscardTexture(Texture.Get(), true, CleanupError));
 		}
-		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(Request.OutputPackagePath));
 	};
 	if (Parameter != TEXT("PackCleanup"))
 	{
@@ -87,7 +92,10 @@ bool FTexturePackerSaveFailureTest::RunTest(const FString& Parameter)
 		if (AttemptedPackages.Num() == 2 && bDeleteFailure)
 		{
 			const FString FirstFile = FPackageName::LongPackageNameToFilename(AttemptedPackages[0], FPackageName::GetAssetPackageExtension());
-			TestTrue(TEXT("Test-owned first output is made read-only"), FPlatformFileManager::Get().GetPlatformFile().SetReadOnly(*FirstFile, true));
+			if (TestTrue(TEXT("Test-owned first output is made read-only"), FPlatformFileManager::Get().GetPlatformFile().SetReadOnly(*FirstFile, true)))
+			{
+				AddExpectedMessage(TEXT("Error deleting file: .*T_Test_R1\\.uasset \\(Error Code 5\\)"), ELogVerbosity::Warning);
+			}
 		}
 		return AttemptedPackages.Num() == 2;
 	};

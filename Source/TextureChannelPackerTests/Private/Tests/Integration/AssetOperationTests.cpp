@@ -1,16 +1,18 @@
+#include "Processing/TextureChannelPackerTextureAssetWriter.h"
 #include "Services/TextureChannelPackerTextureService.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
-	#include "AssetRegistry/AssetRegistryModule.h"
+	#include "TexturePackerTestDirectory.h"
 	#include "Engine/Texture2D.h"
-	#include "HAL/FileManager.h"
 	#include "Misc/AutomationTest.h"
 	#include "Misc/PackageName.h"
 	#include "UObject/Package.h"
 
 namespace TexturePackerAssetTests
 {
-	/** @brief Removes only the unique packages created by this test, including registry entries and files. */
+	/**
+	 * @brief Removes only the unique packages created by this test, including registry entries and files.
+	 */
 	static void Cleanup(const TArray<TWeakObjectPtr<UTexture2D>>& Textures, FAutomationTestBase& Test)
 	{
 		for (const auto& WeakTexture : Textures)
@@ -20,13 +22,9 @@ namespace TexturePackerAssetTests
 			{
 				continue;
 			}
-			UPackage* Package = Texture->GetOutermost();
-			const FString Filename = FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension());
-			FAssetRegistryModule::AssetDeleted(Texture);
-			Texture->ClearFlags(RF_Public | RF_Standalone);
-			Texture->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional);
-			Package->SetDirtyFlag(false);
-			Test.TestTrue(TEXT("Test asset file removed"), IFileManager::Get().Delete(*Filename));
+			FText CleanupError;
+			const bool bRemoved = TextureChannelPackerTexture::FTextureAssetWriter::DiscardTexture(Texture, true, CleanupError);
+			Test.TestTrue(FString::Printf(TEXT("Test package removed: %s"), *CleanupError.ToString()), bRemoved);
 		}
 	}
 } // namespace TexturePackerAssetTests
@@ -34,7 +32,9 @@ namespace TexturePackerAssetTests
 IMPLEMENT_COMPLEX_AUTOMATION_TEST(FTexturePackerAssetOperationTest, "TextureChannelPacker.Assets.PackingOperations",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** @brief Enumerates persistent packing operation entry points. */
+/**
+ * @brief Enumerates persistent packing operation entry points.
+ */
 void FTexturePackerAssetOperationTest::GetTests(TArray<FString>& Names, TArray<FString>& Parameters) const
 {
 	for (const TCHAR* Name : { TEXT("Pack"), TEXT("Repack"), TEXT("Copy") })
@@ -44,7 +44,9 @@ void FTexturePackerAssetOperationTest::GetTests(TArray<FString>& Names, TArray<F
 	}
 }
 
-/** @brief Checks real saved packages, mapped source bytes, unique naming and unchanged inputs. */
+/**
+ * @brief Checks real saved packages, mapped source bytes, unique naming and unchanged inputs.
+ */
 bool FTexturePackerAssetOperationTest::RunTest(const FString& Parameter)
 {
 	UTexture2D* Source = NewObject<UTexture2D>();
@@ -54,7 +56,8 @@ bool FTexturePackerAssetOperationTest::RunTest(const FString& Parameter)
 	Request.Operation = Parameter == TEXT("Pack") ? ETextureChannelPackerOperation::Pack
 		: Parameter == TEXT("Repack")			  ? ETextureChannelPackerOperation::Repack
 												  : ETextureChannelPackerOperation::Copy;
-	Request.OutputPackagePath = TEXT("/Game/TexturePackerTest_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+	FTexturePackerTestDirectory TestDirectory(*this);
+	Request.OutputPackagePath = TestDirectory.GetPackagePath();
 	Request.OutputBaseName = TEXT("T_Mapped");
 	Request.OutputSettings.SourceFormat = ETextureChannelPackerOutputFormat::BGRA8;
 	const ETextureChannelPackerChannel SourceChannels[] = { ETextureChannelPackerChannel::Blue, ETextureChannelPackerChannel::Red, ETextureChannelPackerChannel::Green, ETextureChannelPackerChannel::Alpha };
@@ -105,14 +108,15 @@ bool FTexturePackerAssetOperationTest::RunTest(const FString& Parameter)
 	}
 	Source->Source.UnlockMip(0);
 	TexturePackerAssetTests::Cleanup(Created, *this);
-	IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(Request.OutputPackagePath));
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FTexturePackerUnpackAssetsTest, "TextureChannelPacker.Assets.UnpackEnabledOutputs",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** @brief Checks that Unpack saves only enabled channels with grayscale source bytes and independent names. */
+/**
+ * @brief Checks that Unpack saves only enabled channels with grayscale source bytes and independent names.
+ */
 bool FTexturePackerUnpackAssetsTest::RunTest(const FString&)
 {
 	UTexture2D* Source = NewObject<UTexture2D>();
@@ -121,7 +125,8 @@ bool FTexturePackerUnpackAssetsTest::RunTest(const FString&)
 	FTextureChannelPackerRequest Request;
 	Request.Operation = ETextureChannelPackerOperation::Unpack;
 	Request.UnpackSourceTexture = Source;
-	Request.OutputPackagePath = TEXT("/Game/TexturePackerTest_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+	FTexturePackerTestDirectory TestDirectory(*this);
+	Request.OutputPackagePath = TestDirectory.GetPackagePath();
 	Request.UnpackOutputs = { { ETextureChannelPackerChannel::Red, TEXT("_R"), true },
 		{ ETextureChannelPackerChannel::Green, TEXT("_G"), false }, { ETextureChannelPackerChannel::Alpha, TEXT("_A"), true } };
 	const auto Result = FTextureChannelPackerTextureService::Execute(Request);
@@ -142,13 +147,14 @@ bool FTexturePackerUnpackAssetsTest::RunTest(const FString&)
 		}
 	}
 	TexturePackerAssetTests::Cleanup(Result.CreatedTextures, *this);
-	IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(Request.OutputPackagePath));
 	return true;
 }
 IMPLEMENT_COMPLEX_AUTOMATION_TEST(FTexturePackerOutputFormatsTest, "TextureChannelPacker.Assets.OutputFormats",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** @brief Enumerates every explicitly selectable output source format. */
+/**
+ * @brief Enumerates every explicitly selectable output source format.
+ */
 void FTexturePackerOutputFormatsTest::GetTests(TArray<FString>& Names, TArray<FString>& Parameters) const
 {
 	const TCHAR* Formats[] = { TEXT("G8"), TEXT("G16"), TEXT("R16F"), TEXT("R32F"), TEXT("BGRA8"), TEXT("RGBA16"), TEXT("RGBA16F"), TEXT("RGBA32F") };
@@ -159,13 +165,16 @@ void FTexturePackerOutputFormatsTest::GetTests(TArray<FString>& Names, TArray<FS
 	}
 }
 
-/** @brief Saves each format and verifies its source layout and component values through an independent read-back. */
+/**
+ * @brief Saves each format and verifies its source layout and component values through an independent read-back.
+ */
 bool FTexturePackerOutputFormatsTest::RunTest(const FString& Parameter)
 {
 	const int32 FormatIndex = FCString::Atoi(*Parameter);
 	const ETextureSourceFormat Formats[] = { TSF_G8, TSF_G16, TSF_R16F, TSF_R32F, TSF_BGRA8, TSF_RGBA16, TSF_RGBA16F, TSF_RGBA32F };
 	FTextureChannelPackerRequest Request;
-	Request.OutputPackagePath = TEXT("/Game/TexturePackerTest_") + FGuid::NewGuid().ToString(EGuidFormats::Digits);
+	FTexturePackerTestDirectory TestDirectory(*this);
+	Request.OutputPackagePath = TestDirectory.GetPackagePath();
 	Request.OutputSettings.bUseFirstInputResolution = false;
 	Request.OutputSettings.Resolution = 1;
 	Request.OutputSettings.SourceFormat = static_cast<ETextureChannelPackerOutputFormat>(FormatIndex + 1);
@@ -207,7 +216,6 @@ bool FTexturePackerOutputFormatsTest::RunTest(const FString& Parameter)
 		}
 	}
 	TexturePackerAssetTests::Cleanup(Result.CreatedTextures, *this);
-	IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(Request.OutputPackagePath));
 	return true;
 }
 #endif
