@@ -3,124 +3,70 @@
 Unreal Engine editor plugin for packing, remapping and extracting texture channels.
 It reads editor source pixels and creates uniquely named texture assets.
 
-- Pack separate textures, remap packed components, or extract individual channels.
-- Preview RGB and isolated components before creating assets.
-- Preserve source precision across eight supported texture source formats.
-- Save reusable channel mappings and output settings as project presets.
-
 ![Texture Channel Packer preview and channel mapping](Resources/TextureChannelPackerImage.jpg)
+
+## Compatibility
+
+Texture Channel Packer 1.0.0 is an editor-only plugin for Windows x64.
+Use the source branch or packaged build matching your Unreal Engine version.
+
+| Engine | Source branch | Standalone package | Validation |
+| --- | --- | --- | --- |
+| UE 5.5.4 | `5.5` | `TextureChannelPacker-1.0.0-UE5.5-Win64.zip` | 52/52 automation tests |
+| UE 5.8.4 | `5.8` | `TextureChannelPacker-1.0.0-UE5.8-Win64.zip` | 52/52 automation tests |
+
+Both packages were built independently with Unreal Automation Tool (BuildPlugin)
+and tested in separate projects using DirectX 12, including the rendered Slate
+preview regression. Other engine versions and platforms have not been validated.
+Precompiled binaries must match the installed engine build.
+
+See [CHANGELOG](CHANGELOG.md) for release details.
 
 ## Requirements and installation
 
-This is an editor-only plugin for Unreal Engine 5. Compatibility is maintained in
-engine-specific branches as new engine versions are supported.
+Verify the downloaded ZIP against `SHA256SUMS.txt`, then extract it.
 
-- `5.5`: available and validated on Windows x64.
-- `5.6`, `5.7` and later: planned; availability and validation will be documented
-  when each version branch is published.
-
-`main` is the development branch. Use the branch matching your project's Unreal
-Engine version. Precompiled packages must also match the engine version and
-platform. The current `5.5` distribution targets Windows x64.
-
-For a source installation, close Unreal Editor and clone this repository into your
-project's plugin directory:
-
-```powershell
-git clone --branch 5.5 https://github.com/HexForgeDeveloper/TextureChannelPacker.git "<YourProject>/Plugins/TextureChannelPacker"
-```
-
-Alternatively, copy the complete `TextureChannelPacker` folder into
+Close Unreal Editor and copy the complete `TextureChannelPacker` folder into
 `<YourProject>/Plugins/`. Reopen the project, enable **Texture Channel Packer** under
 **Edit > Plugins**, and restart when prompted. Install only one copy across your
 project and engine plugin directories.
 
-Generated binaries are excluded from this source repository. A source checkout
-requires a compatible Visual Studio C++ toolchain and Windows
+A source checkout requires a compatible Visual Studio C++ toolchain and Windows
 SDK. Regenerate project files and build the project's Editor target in Development
 configuration. A packaged Win64 build contains editor binaries for its matching
 engine version.
 
-Open **Tools > Texture Channel Packer**. The modeless window remains above the main
+Open **Tools > Texture Channel Packer** in the **Texture Packing** section. The modeless window remains above the main
 editor window while you select textures in the Content Browser.
 
-## Install as a Git submodule
+## Choose an operation
 
-Use a submodule when your Unreal project is already stored in Git. The parent
-repository records the plugin commit, so everyone on the project uses the same
-version. Run these commands from the project root, beside the `.uproject` file:
-
-```powershell
-git submodule add -b 5.5 https://github.com/HexForgeDeveloper/TextureChannelPacker.git Plugins/TextureChannelPacker
-git add .gitmodules Plugins/TextureChannelPacker
-git commit -m "Add TextureChannelPacker plugin submodule"
-```
-
-The destination must be empty; keep a backup of an existing plugin installation
-outside `Plugins` before replacing it with the submodule.
-
-Close Unreal Editor, regenerate Visual Studio project files from the `.uproject`
-context menu, and build your project's **Editor** target in **Development Editor /
-Win64**. Reopen the project and enable **Texture Channel Packer** in **Edit >
-Plugins** if needed. For a Blueprint-only project, add a C++ class to create the
-project's C++ build target, or use a compatible prebuilt plugin package instead.
-
-You can also build from PowerShell. Replace the engine path, project path and
-`MyProjectEditor` target with your own values:
-
-```powershell
-& "C:/Program Files/Epic Games/UE_5.5/Engine/Build/BatchFiles/Build.bat" MyProjectEditor Win64 Development "-Project=C:/Projects/MyProject/MyProject.uproject" -WaitMutex -NoHotReloadFromIDE
-```
-
-When cloning the parent project on another machine, include its submodules:
-
-```powershell
-git clone --recurse-submodules <YourProjectRepositoryURL>
-```
-
-For an existing checkout, initialize the plugin at the version recorded by the
-parent repository:
-
-```powershell
-git submodule update --init --recursive
-```
-
-The examples above select `5.5`; use the matching version branch when it becomes available.
-
-To update the plugin to the latest commit of its configured version branch, close
-Unreal Editor and run:
-
-```powershell
-git submodule update --remote Plugins/TextureChannelPacker
-git add Plugins/TextureChannelPacker
-git commit -m "Update TextureChannelPacker plugin"
-```
-
-Rebuild the Editor target after updating. The parent commit records the new plugin
-revision; teammates then run `git submodule update --init --recursive` to match it.
-For a specific release, check out its tag or commit inside the plugin directory
-before recording the updated submodule in the parent project.
-
-This project-level setup does not require placing the plugin in the Unreal Engine
-installation directory. Keep one installed copy of the plugin for each project.
+| Operation | Use it to |
+| --- | --- |
+| **Pack** | Combine channels from several textures, for example AO, roughness, and metallic into one ORM mask. |
+| **Repack** | Reorder channels from a packed texture, for example ORM to RMO. |
+| **Unpack** | Extract enabled channels into separate grayscale textures. |
 
 ## Workflow
 
-1. Select **Pack**, **Repack**, **Unpack**, or **Copy Channels**.
+1. Select **Pack**, **Repack**, or **Unpack**.
 2. Choose a preset or configure the channel mappings. In Pack, each row can use a
    separate texture and source component. Initial source components are R/G/B/A.
 3. Alternatively, select textures in the Content Browser and click **Use Selected**.
-   Preset patterns select matching source names. For Repack, mappings share the
-   first supplied packed texture.
+   Preset patterns select matching source names in Pack. In Repack, select one
+   Source Texture (or select exactly one texture and click **Use Selected**), then
+   choose the source component or constant for each output channel.
 4. Choose a destination under `/Game`, or an absolute folder inside this project's
    `Content` directory. Enter an asset name and choose output settings.
 5. Click **Preview** and inspect RGB or an isolated component. Click **Generate**
    to create and save the output assets.
 
+Hover over the operation, preset, actions, preview channels or checkboxes for contextual help.
+
 **Const** replaces a sampled component with a byte value from 0 to 255. Missing RGB
 components use zero and missing alpha uses one. Initial alpha is Const 255.
 
-Pack, Repack and Copy Channels all create new assets. They do not overwrite the
+Pack and Repack create new assets. They do not overwrite the
 input or an existing destination asset; name collisions receive unique names.
 Unpack creates one asset per enabled output using its suffix. Its preview displays
 the first enabled output. Unpack applies grayscale compression and disables sRGB.
